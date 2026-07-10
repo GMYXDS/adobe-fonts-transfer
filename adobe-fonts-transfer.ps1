@@ -8,6 +8,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $sourceLine = 'Source: https://github.com/GMYXDS/adobe-fonts-transfer'
 $script:LogPath = $null
+$script:LogFileName = 'adobe_fonts_transfer_result.txt'
 
 function Wait-BeforeExit {
     if ($NoPause) {
@@ -49,6 +50,28 @@ function Write-Log {
     }
 }
 
+function Write-FontResult {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Status,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string]$Id,
+
+        [Parameter(Mandatory = $true)]
+        [string]$RelativePath,
+
+        [ValidateSet('Normal', 'Warning', 'Error')]
+        [string]$Level = 'Normal'
+    )
+
+    # ENCRYPTED ONLY is the longest status (14 characters). Pad every other
+    # status to the same width so IDs and paths line up in the console and log.
+    $statusColumn = '[{0,-14}]' -f $Status
+    Write-Log "$statusColumn $Id -> $RelativePath" -Level $Level
+}
+
 function Complete-Script {
     param(
         [Parameter(Mandatory = $true)]
@@ -56,7 +79,7 @@ function Complete-Script {
     )
 
     if (-not [string]::IsNullOrWhiteSpace($script:LogPath)) {
-        Write-Log "Result log: $script:LogPath"
+        Write-Log "Result log: $script:LogFileName"
     }
     Wait-BeforeExit
     exit $ExitCode
@@ -135,7 +158,7 @@ try {
     exit 4
 }
 
-$script:LogPath = Join-Path $outputDirectory 'adobe_fonts_transfer_result.txt'
+$script:LogPath = Join-Path $outputDirectory $script:LogFileName
 try {
     Set-Content -LiteralPath $script:LogPath -Value $sourceLine -Encoding UTF8 -Force
     (Get-Item -LiteralPath $script:LogPath -Force).Attributes = [System.IO.FileAttributes]::Normal
@@ -177,45 +200,46 @@ $missingDecryptedCount = 0
 $failedCount = 0
 
 Write-Log "Fonts in XML: $($fontNodes.Count)"
-Write-Log "Output: $outputDirectory"
+Write-Log 'Output: .\adobe_fonts_out'
 
 foreach ($fontNode in $fontNodes) {
     $id = Get-NodeText -Parent $fontNode -RelativeXPath './id'
     $fullName = Get-NodeText -Parent $fontNode -RelativeXPath './properties/fullName'
     $familyName = Get-NodeText -Parent $fontNode -RelativeXPath './properties/familyName'
-    $displayName = if ([string]::IsNullOrWhiteSpace($fullName)) { "ID $id" } else { $fullName }
 
     # IDs are expected to be numeric. This also prevents a malformed ID from
     # escaping the Adobe cache directories through path traversal.
     if ($id -notmatch '^\d+$') {
-        Write-Log "[INVALID] A font entry has an invalid ID ('$id'): $displayName" -Level Warning
+        Write-FontResult -Status 'INVALID' -Id $id -RelativePath '-' -Level Warning
         $failedCount++
         continue
     }
 
     $encryptedPath = Join-Path $encryptedDirectory $id
     if (-not (Test-Path -LiteralPath $encryptedPath -PathType Leaf)) {
-        Write-Log "[NOT FOUND] $displayName (ID: $id) is not in the encrypted cache."
+        Write-FontResult -Status 'NOT FOUND' -Id $id -RelativePath '-'
         $missingEncryptedCount++
         continue
     }
 
     $decryptedPath = Join-Path $decryptedDirectory $id
     if (-not (Test-Path -LiteralPath $decryptedPath -PathType Leaf)) {
-        Write-Log "[ENCRYPTED ONLY] $displayName (ID: $id) has no decrypted file; skipped."
+        Write-FontResult -Status 'ENCRYPTED ONLY' -Id $id -RelativePath '-'
         $missingDecryptedCount++
         continue
     }
 
     $safeFullName = ConvertTo-SafePathPart -Name $fullName -Fallback $id
     $fontOutputDirectory = $outputDirectory
+    $relativeDestination = "$safeFullName.otf"
 
     if (-not [string]::IsNullOrWhiteSpace($familyName)) {
         $safeFamilyName = ConvertTo-SafePathPart -Name $familyName -Fallback 'Unknown Family'
         $fontOutputDirectory = Join-Path $outputDirectory $safeFamilyName
+        $relativeDestination = Join-Path $safeFamilyName "$safeFullName.otf"
     }
 
-    $destinationPath = Join-Path $fontOutputDirectory "$safeFullName.otf"
+    $destinationPath = Join-Path $outputDirectory $relativeDestination
 
     try {
         if (-not (Test-Path -LiteralPath $fontOutputDirectory -PathType Container)) {
@@ -226,10 +250,10 @@ foreach ($fontNode in $fontNodes) {
         # Copy-Item can preserve the Hidden/System attributes from Adobe's cache.
         # The exported font should be a normal, visible file.
         (Get-Item -LiteralPath $destinationPath -Force).Attributes = [System.IO.FileAttributes]::Normal
-        Write-Log "[EXPORTED] $displayName (ID: $id) -> $destinationPath"
+        Write-FontResult -Status 'EXPORTED' -Id $id -RelativePath $relativeDestination
         $exportedCount++
     } catch {
-        Write-Log "[FAILED] $displayName (ID: $id): $($_.Exception.Message)" -Level Warning
+        Write-FontResult -Status 'FAILED' -Id $id -RelativePath '-' -Level Warning
         $failedCount++
     }
 }

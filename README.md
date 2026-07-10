@@ -73,6 +73,16 @@ D:\Fonts\adobe_fonts_out\
 2. `e\<id>` 存在、但 `r\<id>` 不存在：输出 `[ENCRYPTED ONLY]`。此时只有加密文件，无法导出，脚本会跳过。
 3. `e\<id>` 和 `r\<id>` 都存在：复制 `r\<id>`，按 `fullName` 重命名并输出 `[EXPORTED]`。
 
+各状态会补齐为相同宽度。逐字体结果只显示状态、文件 ID 和相对于 `adobe_fonts_out` 的导出位置：
+
+```text
+[EXPORTED      ] 28201 -> P22 Mackinac Pro\P22 Mackinac Pro Bold Italic.otf
+[ENCRYPTED ONLY] 28202 -> -
+[NOT FOUND     ] 28203 -> -
+```
+
+没有产生输出文件时，相对位置显示为 `-`。控制台中的输出目录显示为 `.\adobe_fonts_out`，日志末尾只显示日志文件名，避免重复输出冗长的绝对路径。
+
 脚本不会修改或移动 Adobe 原始缓存，只会复制 `r` 目录中已经存在的未加密文件。目标位置已有同名文件时会覆盖。
 
 ## XML 格式
