@@ -4,6 +4,8 @@
 
 项目地址：<https://github.com/GMYXDS/adobe-fonts-transfer>
 
+注意：本程序，仅适用于。在中  Adobe Creative Cloud 的 点击了 “单击此处安装字体以用于非Adobe用程序”的，即保存到本地，并且允许第三方应用使用的。
+
 ## 功能
 
 - 读取 `%AppData%\Adobe\CoreSync\plugins\livetype\c\entitlements.xml`
@@ -123,6 +125,25 @@ Windows 文件名不能包含 `\ / : * ? " < > |` 等字符，也不能使用 `C
 ## 说明
 
 本工具仅用于备份和整理当前账户已获得授权、且已由 Adobe 同步到本机的字体。请遵守 Adobe Fonts 的许可条款及字体版权要求，不要分发无权分享的字体文件。
+
+## 参考
+
+本项目可以平替下面2个项目，抛弃了使用otfinfo.exe读取字体信息的功能。因为xml里面已经包含了字体信息。
+
+https://github.com/kalaschnik/adobe-fonts-revealer
+
+https://github.com/pawalan/adobe-fonts-liberator
+
+这个项目也不错
+
+https://github.com/azuremxm/typerip
+
+
+## 未来规划
+
+- [ ] 在线下载WOFF2格式字体 | WOFF2 字体转换器
+
+- [ ] Adobe 加密字体解密研究
 
 ## License
 
