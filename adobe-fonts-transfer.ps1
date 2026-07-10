@@ -115,6 +115,22 @@ function Get-NodeText {
     return $node.InnerText.Trim()
 }
 
+function Get-PreferredLocaleNode {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Xml.XmlNode]$FontNode
+    )
+
+    $localeNodes = $FontNode.SelectNodes('./properties/i18n/locales/locale')
+    if ($null -eq $localeNodes -or $localeNodes.Count -eq 0) {
+        return $null
+    }
+
+    # ianaTag may be any language. Adobe places the preferred localized name
+    # first, so use the first locale without applying a language preference.
+    return $localeNodes.Item(0)
+}
+
 function ConvertTo-SafePathPart {
     param(
         [Parameter(Mandatory = $true)]
@@ -206,6 +222,20 @@ foreach ($fontNode in $fontNodes) {
     $id = Get-NodeText -Parent $fontNode -RelativeXPath './id'
     $fullName = Get-NodeText -Parent $fontNode -RelativeXPath './properties/fullName'
     $familyName = Get-NodeText -Parent $fontNode -RelativeXPath './properties/familyName'
+
+    $preferredLocale = Get-PreferredLocaleNode -FontNode $fontNode
+    if ($null -ne $preferredLocale) {
+        $localizedFullName = Get-NodeText -Parent $preferredLocale -RelativeXPath './fullName'
+        $localizedFamilyName = Get-NodeText -Parent $preferredLocale -RelativeXPath './familyName'
+
+        if (-not [string]::IsNullOrWhiteSpace($localizedFullName)) {
+            $fullName = $localizedFullName
+        }
+        if (-not [string]::IsNullOrWhiteSpace($localizedFamilyName)) {
+            $familyName = $localizedFamilyName
+        }
+    }
+
     $resultName = if ([string]::IsNullOrWhiteSpace($fullName)) {
         '-'
     } else {

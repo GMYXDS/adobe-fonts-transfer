@@ -10,6 +10,7 @@
 
 - 读取 `%AppData%\Adobe\CoreSync\plugins\livetype\c\entitlements.xml`
 - 从 XML 中获取字体的 `id`、`fullName` 和 `familyName`
+- 支持 `properties\i18n\locales` 本地化名称，优先使用第一个 locale
 - 检查加密缓存目录 `livetype\e` 中是否有对应 ID 文件
 - 检查未加密缓存目录 `livetype\r` 中是否有可导出的对应 ID 文件
 - 将 `r\<id>` 复制并重命名为 `<fullName>.otf`
@@ -98,8 +99,17 @@ D:\Fonts\adobe_fonts_out\
     <font>
       <id>28201</id>
       <properties>
-        <fullName>P22 Mackinac Pro Extra Bold</fullName>
-        <familyName>P22 Mackinac Pro</familyName>
+        <fullName>FZKai-Z03 Regular</fullName>
+        <familyName>FZKai-Z03</familyName>
+        <i18n>
+          <locales type="array">
+            <locale>
+              <ianaTag>zh-Hans</ianaTag>
+              <fullName>方正楷体_GB18030 Regular</fullName>
+              <familyName>方正楷体_GB18030</familyName>
+            </locale>
+          </locales>
+        </i18n>
       </properties>
     </font>
   </fonts>
@@ -107,6 +117,8 @@ D:\Fonts\adobe_fonts_out\
 ```
 
 如果 `entitlements.xml` 不存在、XML 无法解析，或者没有找到任何 `<font>` 条目，脚本会输出错误并停止。
+
+如果字体包含 `properties/i18n/locales/locale`，脚本直接使用第一个 locale，不根据 `ianaTag` 判断语言。本地化的 `fullName` 和 `familyName` 会覆盖原名称；`locales` 为空、结构无法获取，或者第一个 locale 中某个名称字段为空时，对应字段会回退到原英文值。
 
 ## 常见问题
 
