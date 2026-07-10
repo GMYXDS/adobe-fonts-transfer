@@ -15,6 +15,8 @@
 - 清除复制自 Adobe 缓存的隐藏和系统属性，使导出文件正常可见
 - 自动处理 Windows 文件名中的非法字符、保留名称以及中文路径
 - 输出每个字体的处理状态和最终统计
+- 将控制台结果同步保存到 `adobe_fonts_out\adobe_fonts_transfer_result.txt`
+- 处理完成后等待用户按任意键，再关闭运行窗口
 
 隐藏属性不会影响脚本读取 `c`、`e`、`r` 目录或其中的文件。
 
@@ -29,7 +31,7 @@
 
 ### 方法一：直接运行
 
-双击 `adobe-fonts-transfer.cmd`。脚本会在当前工作目录下创建 `adobe_fonts_out` 文件夹；从资源管理器双击运行时，通常就是脚本所在目录。
+双击 `adobe-fonts-transfer.cmd`。脚本会在当前工作目录下创建 `adobe_fonts_out` 文件夹；从资源管理器双击运行时，通常就是脚本所在目录。运行完成后窗口不会立即关闭，查看结果后按任意键即可退出。
 
 ### 方法二：在命令行运行
 
@@ -45,14 +47,23 @@
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\adobe-fonts-transfer.ps1
 ```
 
+默认情况下脚本会等待按键。如果用于自动化任务、不需要等待，可以执行：
+
+```powershell
+.\adobe-fonts-transfer.cmd -NoPause
+```
+
 导出位置取决于执行命令时的当前目录。例如当前目录是 `D:\Fonts`，则输出到：
 
 ```text
 D:\Fonts\adobe_fonts_out\
 ├── P22 Mackinac Pro\
 │   └── P22 Mackinac Pro Extra Bold.otf
-└── 没有字体家族信息的字体.otf
+├── 没有字体家族信息的字体.otf
+└── adobe_fonts_transfer_result.txt
 ```
+
+`adobe_fonts_transfer_result.txt` 会同步记录字体的逐项处理状态、导出路径和最终统计。每次运行都会覆盖该文件，保留最新一次结果。
 
 ## 处理规则
 

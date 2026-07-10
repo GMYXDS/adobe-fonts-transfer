@@ -1,14 +1,65 @@
 # Source: https://github.com/GMYXDS/adobe-fonts-transfer
 [CmdletBinding()]
 param(
-    [switch]$NoSourceBanner
+    [switch]$NoPause
 )
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+$sourceLine = 'Source: https://github.com/GMYXDS/adobe-fonts-transfer'
+$script:LogPath = $null
 
-if (-not $NoSourceBanner) {
-    Write-Host 'Source: https://github.com/GMYXDS/adobe-fonts-transfer'
+function Wait-BeforeExit {
+    if ($NoPause) {
+        return
+    }
+
+    Write-Host ''
+    Write-Host 'Press any key to close this window...'
+    try {
+        if (-not [Console]::IsInputRedirected) {
+            $null = [Console]::ReadKey($true)
+        } else {
+            $null = Read-Host
+        }
+    } catch {
+        # Some non-interactive hosts do not expose a console. In that case,
+        # there is nothing useful to wait for.
+    }
+}
+
+function Write-Log {
+    param(
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string]$Message,
+
+        [ValidateSet('Normal', 'Warning', 'Error')]
+        [string]$Level = 'Normal'
+    )
+
+    switch ($Level) {
+        'Warning' { Write-Host $Message -ForegroundColor Yellow }
+        'Error'   { Write-Host $Message -ForegroundColor Red }
+        default   { Write-Host $Message }
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($script:LogPath)) {
+        Add-Content -LiteralPath $script:LogPath -Value $Message -Encoding UTF8
+    }
+}
+
+function Complete-Script {
+    param(
+        [Parameter(Mandatory = $true)]
+        [int]$ExitCode
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($script:LogPath)) {
+        Write-Log "Result log: $script:LogPath"
+    }
+    Wait-BeforeExit
+    exit $ExitCode
 }
 
 function Stop-WithError {
@@ -20,8 +71,8 @@ function Stop-WithError {
         [int]$ExitCode
     )
 
-    [Console]::Error.WriteLine("ERROR: $Message")
-    exit $ExitCode
+    Write-Log "ERROR: $Message" -Level Error
+    Complete-Script -ExitCode $ExitCode
 }
 
 function Get-NodeText {
@@ -71,11 +122,37 @@ function ConvertTo-SafePathPart {
     return $safeName
 }
 
+$outputDirectory = Join-Path (Get-Location).Path 'adobe_fonts_out'
+Write-Host $sourceLine
+
+try {
+    if (-not (Test-Path -LiteralPath $outputDirectory -PathType Container)) {
+        $null = New-Item -ItemType Directory -Path $outputDirectory -Force
+    }
+} catch {
+    Write-Host "ERROR: Failed to create the output directory: $outputDirectory. $($_.Exception.Message)" -ForegroundColor Red
+    Wait-BeforeExit
+    exit 4
+}
+
+$script:LogPath = Join-Path $outputDirectory 'adobe_fonts_transfer_result.txt'
+try {
+    Set-Content -LiteralPath $script:LogPath -Value $sourceLine -Encoding UTF8 -Force
+    (Get-Item -LiteralPath $script:LogPath -Force).Attributes = [System.IO.FileAttributes]::Normal
+} catch {
+    $script:LogPath = $null
+    Write-Host "ERROR: Failed to create the result log in: $outputDirectory. $($_.Exception.Message)" -ForegroundColor Red
+    Wait-BeforeExit
+    exit 6
+}
+
 $liveTypeRoot = Join-Path $env:APPDATA 'Adobe\CoreSync\plugins\livetype'
 $entitlementsPath = Join-Path $liveTypeRoot 'c\entitlements.xml'
 $encryptedDirectory = Join-Path $liveTypeRoot 'e'
 $decryptedDirectory = Join-Path $liveTypeRoot 'r'
-$outputDirectory = Join-Path (Get-Location).Path 'adobe_fonts_out'
+
+Write-Log "Started: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
+Write-Log "Input: $entitlementsPath"
 
 if (-not (Test-Path -LiteralPath $entitlementsPath -PathType Leaf)) {
     Stop-WithError -Message "entitlements.xml was not found: $entitlementsPath" -ExitCode 1
@@ -94,21 +171,13 @@ if ($null -eq $fontNodes -or $fontNodes.Count -eq 0) {
     Stop-WithError -Message 'No font entries were found at /typekitSyncState/fonts/font.' -ExitCode 3
 }
 
-try {
-    if (-not (Test-Path -LiteralPath $outputDirectory -PathType Container)) {
-        $null = New-Item -ItemType Directory -Path $outputDirectory -Force
-    }
-} catch {
-    Stop-WithError -Message "Failed to create the output directory: $outputDirectory. $($_.Exception.Message)" -ExitCode 4
-}
-
 $exportedCount = 0
 $missingEncryptedCount = 0
 $missingDecryptedCount = 0
 $failedCount = 0
 
-Write-Host "Fonts in XML: $($fontNodes.Count)"
-Write-Host "Output: $outputDirectory"
+Write-Log "Fonts in XML: $($fontNodes.Count)"
+Write-Log "Output: $outputDirectory"
 
 foreach ($fontNode in $fontNodes) {
     $id = Get-NodeText -Parent $fontNode -RelativeXPath './id'
@@ -119,21 +188,21 @@ foreach ($fontNode in $fontNodes) {
     # IDs are expected to be numeric. This also prevents a malformed ID from
     # escaping the Adobe cache directories through path traversal.
     if ($id -notmatch '^\d+$') {
-        Write-Warning "[INVALID] A font entry has an invalid ID ('$id'): $displayName"
+        Write-Log "[INVALID] A font entry has an invalid ID ('$id'): $displayName" -Level Warning
         $failedCount++
         continue
     }
 
     $encryptedPath = Join-Path $encryptedDirectory $id
     if (-not (Test-Path -LiteralPath $encryptedPath -PathType Leaf)) {
-        Write-Host "[NOT FOUND] $displayName (ID: $id) is not in the encrypted cache."
+        Write-Log "[NOT FOUND] $displayName (ID: $id) is not in the encrypted cache."
         $missingEncryptedCount++
         continue
     }
 
     $decryptedPath = Join-Path $decryptedDirectory $id
     if (-not (Test-Path -LiteralPath $decryptedPath -PathType Leaf)) {
-        Write-Host "[ENCRYPTED ONLY] $displayName (ID: $id) has no decrypted file; skipped."
+        Write-Log "[ENCRYPTED ONLY] $displayName (ID: $id) has no decrypted file; skipped."
         $missingDecryptedCount++
         continue
     }
@@ -157,23 +226,23 @@ foreach ($fontNode in $fontNodes) {
         # Copy-Item can preserve the Hidden/System attributes from Adobe's cache.
         # The exported font should be a normal, visible file.
         (Get-Item -LiteralPath $destinationPath -Force).Attributes = [System.IO.FileAttributes]::Normal
-        Write-Host "[EXPORTED] $displayName (ID: $id) -> $destinationPath"
+        Write-Log "[EXPORTED] $displayName (ID: $id) -> $destinationPath"
         $exportedCount++
     } catch {
-        Write-Warning "[FAILED] $displayName (ID: $id): $($_.Exception.Message)"
+        Write-Log "[FAILED] $displayName (ID: $id): $($_.Exception.Message)" -Level Warning
         $failedCount++
     }
 }
 
-Write-Host ''
-Write-Host 'Finished.'
-Write-Host "Exported: $exportedCount"
-Write-Host "Missing from encrypted cache: $missingEncryptedCount"
-Write-Host "Encrypted only (no decrypted file): $missingDecryptedCount"
-Write-Host "Failed: $failedCount"
+Write-Log ''
+Write-Log 'Finished.'
+Write-Log "Exported: $exportedCount"
+Write-Log "Missing from encrypted cache: $missingEncryptedCount"
+Write-Log "Encrypted only (no decrypted file): $missingDecryptedCount"
+Write-Log "Failed: $failedCount"
 
 if ($failedCount -gt 0) {
-    exit 5
+    Complete-Script -ExitCode 5
 }
 
-exit 0
+Complete-Script -ExitCode 0
