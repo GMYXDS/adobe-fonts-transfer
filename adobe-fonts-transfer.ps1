@@ -206,25 +206,30 @@ foreach ($fontNode in $fontNodes) {
     $id = Get-NodeText -Parent $fontNode -RelativeXPath './id'
     $fullName = Get-NodeText -Parent $fontNode -RelativeXPath './properties/fullName'
     $familyName = Get-NodeText -Parent $fontNode -RelativeXPath './properties/familyName'
+    $resultName = if ([string]::IsNullOrWhiteSpace($fullName)) {
+        '-'
+    } else {
+        [regex]::Replace($fullName, '\s+', ' ')
+    }
 
     # IDs are expected to be numeric. This also prevents a malformed ID from
     # escaping the Adobe cache directories through path traversal.
     if ($id -notmatch '^\d+$') {
-        Write-FontResult -Status 'INVALID' -Id $id -RelativePath '-' -Level Warning
+        Write-FontResult -Status 'INVALID' -Id $id -RelativePath $resultName -Level Warning
         $failedCount++
         continue
     }
 
     $encryptedPath = Join-Path $encryptedDirectory $id
     if (-not (Test-Path -LiteralPath $encryptedPath -PathType Leaf)) {
-        Write-FontResult -Status 'NOT FOUND' -Id $id -RelativePath '-'
+        Write-FontResult -Status 'NOT FOUND' -Id $id -RelativePath $resultName
         $missingEncryptedCount++
         continue
     }
 
     $decryptedPath = Join-Path $decryptedDirectory $id
     if (-not (Test-Path -LiteralPath $decryptedPath -PathType Leaf)) {
-        Write-FontResult -Status 'ENCRYPTED ONLY' -Id $id -RelativePath '-'
+        Write-FontResult -Status 'ENCRYPTED ONLY' -Id $id -RelativePath $resultName
         $missingDecryptedCount++
         continue
     }
@@ -253,7 +258,7 @@ foreach ($fontNode in $fontNodes) {
         Write-FontResult -Status 'EXPORTED' -Id $id -RelativePath $relativeDestination
         $exportedCount++
     } catch {
-        Write-FontResult -Status 'FAILED' -Id $id -RelativePath '-' -Level Warning
+        Write-FontResult -Status 'FAILED' -Id $id -RelativePath $resultName -Level Warning
         $failedCount++
     }
 }

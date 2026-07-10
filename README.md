@@ -77,11 +77,11 @@ D:\Fonts\adobe_fonts_out\
 
 ```text
 [EXPORTED      ] 28201 -> P22 Mackinac Pro\P22 Mackinac Pro Bold Italic.otf
-[ENCRYPTED ONLY] 28202 -> -
-[NOT FOUND     ] 28203 -> -
+[ENCRYPTED ONLY] 28202 -> Source Han Sans Bold
+[NOT FOUND     ] 28203 -> Source Han Serif Regular
 ```
 
-没有产生输出文件时，相对位置显示为 `-`。控制台中的输出目录显示为 `.\adobe_fonts_out`，日志末尾只显示日志文件名，避免重复输出冗长的绝对路径。
+成功导出时，箭头右侧显示相对于 `adobe_fonts_out` 的文件位置；没有导出时显示 XML 中的 `fullName`，方便通过字体名称识别仅加密、缺失或失败的字体。只有 `fullName` 为空时才显示 `-`。控制台中的输出目录显示为 `.\adobe_fonts_out`，日志末尾只显示日志文件名，避免重复输出冗长的绝对路径。
 
 脚本不会修改或移动 Adobe 原始缓存，只会复制 `r` 目录中已经存在的未加密文件。目标位置已有同名文件时会覆盖。
 
